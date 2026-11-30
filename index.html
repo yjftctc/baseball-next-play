@@ -61,7 +61,7 @@
 .dq-row span:first-child{color:var(--muted)}
 .dq-row .ok{color:var(--mint)}.dq-row .no{color:var(--red)}
 .dq-row b{font-variant-numeric:tabular-nums}
-.duel-name-input{width:100%;min-height:48px;border:1px solid var(--line);background:#081e14;border-radius:10px;color:var(--ink);padding:10px 12px;font-size:16px}
+.duel-name-input{width:100%;min-height:48px;border:1px solid var(--line);background:var(--card2);border-radius:10px;color:var(--ink);padding:10px 12px;font-size:16px}
 .dh-chart{display:flex;align-items:flex-end;gap:7px;height:96px;padding:6px 4px 0}
 .dh-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;justify-content:flex-end;height:100%}
 .dh-col i{width:70%;max-width:34px;background:var(--mint);border-radius:5px 5px 2px 2px;opacity:.85;min-height:2px}
@@ -74,6 +74,19 @@
 .daily-big span{font-size:11px;color:var(--muted)}
 .new-record{color:var(--amber);font-weight:750}
 .segmented.three{grid-template-columns:repeat(3,1fr)}
+.match-strip{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 18px 10px;padding:8px 14px;background:var(--sky);border:1px solid var(--line);border-radius:13px;font-size:12.5px;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
+.mode-card.wide{grid-column:1/-1}
+.mode-card.net{border-color:#f9c77b44;background:#f9c77b0d}
+.mode-card.net:hover{background:#f9c77b1a}
+.mode-card.net .mc-chip{color:var(--amber);background:#f9c77b14;border-color:#f9c77b2e}
+.net-join{display:flex;gap:8px}
+.net-join input{flex:1;min-height:48px;border:1px solid var(--line);background:var(--card2);border-radius:10px;color:var(--ink);padding:10px 12px;font-size:16px;text-transform:uppercase;letter-spacing:.12em}
+.net-actions{display:flex;flex-direction:column;gap:10px;margin:14px 0 4px}
+.duel-name-input{width:100%;min-height:48px;border:1px solid var(--line);background:var(--card2);border-radius:10px;color:var(--ink);padding:10px 12px;font-size:16px}
+.ls-table{width:100%;border-collapse:separate;border-spacing:3px;font-size:13px;text-align:center;margin-top:8px}
+.ls-table th,.ls-table td{padding:7px 4px;background:var(--card2);border:1px solid var(--line);border-radius:8px;font-variant-numeric:tabular-nums}
+.ls-table th{font-weight:600;color:var(--muted)}
+.ls-table td b{color:var(--green)}
 @media(max-width:800px){.session-strip{margin:0 10px 10px}.timer-track{width:74px}.mode-cards{gap:8px}.duel-panel{padding:24px 18px}}
 @media(min-width:1000px){.field-frame{width:min(calc(100% - 36px),650px);margin-left:auto!important;margin-right:auto!important}.side{position:sticky;top:18px}.field-frame{margin:0 18px}.player{width:48px;height:48px}.player-disc{width:34px;height:34px;font-size:12px}.player.active .player-disc{width:43px;height:43px;font-size:14px}.player.active:after{left:40px;top:-1px}.target:before{width:31px;height:31px}.target span{font-size:11px;top:calc(50% + 17px)}.runner{width:19px;height:19px;font-size:10px}}
 @media(max-width:1050px){.app{padding:20px}.workspace{grid-template-columns:minmax(0,1fr) 320px;gap:16px}.question{padding:18px 18px 14px}.question h2{font-size:21px}.stat{gap:6px}.overview{gap:13px}.stat.divide{padding-left:13px}.control-card{padding:15px}.field-frame{margin:0 10px}}
@@ -366,6 +379,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
 <div class="mode-cards">
 <button class="mode-card daily" data-mode-card="daily" type="button"><b>✦ 每日挑战</b><small>每天 10 道固定题 · 10 秒限时<br/>全服同一套题，刷新纪录</small><span class="mc-chip" id="dailyChip">今日未完成</span></button>
 <button class="mode-card duel" data-mode-card="duel" type="button"><b>⚔ 双人对战</b><small>同屏轮流答题 · 实时计分<br/>谁才是真·懂球帝</small><span class="mc-chip" id="duelChip">先来一局</span></button>
+<button class="mode-card net wide" data-mode-card="net" type="button"><b>🌐 联机对战</b><small>输入同一口令跨设备联机 · 真实 3×3 比赛模拟<br/>你负责守备答题，对方打线由系统模拟，得分高者胜</small><span class="mc-chip" id="netChip">未连接</span></button>
 </div>
 <p class="home-error" hidden="" id="homeError" role="status"></p>
 <div id="homeForm"></div>
@@ -386,6 +400,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
 <section class="card field-card" id="fieldCard">
 <div class="question"><button aria-label="查看完整题干" class="m-brief-open" id="mobileBriefBtn" type="button">题干</button><div class="question-copy"><div class="question-top"><span class="category" id="category">随机训练</span><span class="qid" id="qid">V2 · 离线可用</span></div><h2 id="scenarioTitle">准备球场…</h2><p class="question-desc" id="scenarioDesc"></p><div class="assumption"><span id="assumption"></span></div></div></div>
 <div aria-label="出局数与垒上情况" class="scoreboard"><div class="outs-area"><span class="outs-label"><b>OUTS</b></span><div aria-hidden="true" class="out-lights"><i class="out-light" id="out1"></i><i class="out-light" id="out2"></i></div><span class="outs-count" id="outsText">0 出局</span></div><div class="runners-area"><div aria-hidden="true" class="base-mini"><i class="b1" id="mini1"></i><i class="b2" id="mini2"></i><i class="b3" id="mini3"></i></div><span class="runner-text" id="runnersText">无人上垒</span></div><span class="ball-kind" id="ballKind">滚地球</span></div>
+<div class="match-strip" hidden="" id="matchStrip"></div>
 <div class="session-strip" id="sessionStrip"><div class="ss-left"><span class="ss-pts"><b id="ptsVal">0</b><span>积分</span></span><b class="ss-mult" id="multVal">×1</b></div><div class="ss-right"><b id="arcadeProg" hidden=""></b><div class="timer-wrap" hidden="" id="timerWrap"><div class="timer-track"><i id="timerBar"></i></div><b id="timerNum">0.0</b></div></div></div>
 <div class="field-frame" id="fieldFrame">
 <div aria-label="交互球场：点击目标跑位，或拖动高亮守备员" class="field targeting" id="field" role="group">
@@ -458,6 +473,8 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
 <dialog aria-labelledby="dailyResultTitle" id="dailyDialog"><div class="dialog-head"><h2 id="dailyResultTitle">每日挑战 · 结算</h2><button aria-label="关闭每日挑战结算" class="icon-btn" data-close="dailyDialog" type="button">×</button></div><div class="dialog-body" id="dailyResultBody"></div><div class="dialog-foot"><button class="text-btn" id="dailyShareBtn" type="button">复制战绩</button><button class="btn btn-primary" data-close="dailyDialog" type="button">完成训练</button></div></dialog>
 <dialog aria-labelledby="duelResultTitle" id="duelResultDialog"><div class="dialog-head"><h2 id="duelResultTitle">对战结算</h2><button aria-label="关闭对战结算" class="icon-btn" data-close="duelResultDialog" type="button">×</button></div><div class="dialog-body" id="duelResultBody"></div><div class="dialog-foot"><button class="text-btn" id="duelShareBtn" type="button">复制战绩</button><button class="btn" id="duelAgainBtn" type="button">再来一局</button><button class="btn btn-primary" id="duelDoneBtn" type="button">返回主页</button></div></dialog>
 <div class="duel-overlay" hidden="" id="duelOverlay"><div class="duel-panel" id="duelPanel"></div></div>
+<dialog aria-labelledby="netTitle" id="netDialog"><div class="dialog-head"><h2 id="netTitle">联机对战</h2><button aria-label="关闭联机对战" class="icon-btn" data-close="netDialog" type="button">×</button></div><div class="dialog-body"><p class="setting-info" style="margin:0 0 14px">两位玩家输入同一口令即可跨设备联机。比赛为 3×3 快速局：轮到你守备时答题，答得越好出局越多；进攻方打线由系统模拟。双方轮流攻守，得分高者获胜。</p><div class="setting-group"><label class="setting-label" for="netName">你的昵称</label><input class="duel-name-input" id="netName" maxlength="8" placeholder="球员一" type="text" value="球员一"></div><div class="net-actions"><button class="btn btn-primary" id="netHostBtn" type="button">创建房间（生成口令）</button><div class="net-join"><input id="netCode" maxlength="5" placeholder="口令" type="text"><button class="btn" id="netJoinBtn" type="button">加入房间</button></div></div><p class="setting-info" id="netStatus"></p></div><div class="dialog-foot"><button class="text-btn" data-close="netDialog" type="button">关闭</button><button class="btn btn-primary" hidden="" id="netStartBtn" type="button">开始 3×3 比赛</button></div></dialog>
+<dialog aria-labelledby="matchTitle" id="matchDialog"><div class="dialog-head"><h2 id="matchTitle">比赛结算</h2><button aria-label="关闭比赛结算" class="icon-btn" data-close="matchDialog" type="button">×</button></div><div class="dialog-body" id="matchResultBody"></div><div class="dialog-foot"><button class="text-btn" id="matchShareBtn" type="button">复制战绩</button><button class="btn btn-primary" id="matchDoneBtn" type="button">返回主页</button></div></dialog>
 <div aria-hidden="true" class="confetti-host" id="confettiHost"></div>
 <noscript><div class="fatal">此训练器需要 JavaScript。请用浏览器打开 HTML 文件，聊天软件的预览可能无法运行。</div></noscript>
 <script>window.__trainerReady=false;window.addEventListener('error',function(e){if(window.__trainerReady)return;var box=document.getElementById('bootWarning'),out=document.getElementById('bootError');if(box){box.hidden=false;out.textContent=e.message||'初始化失败';}});</script><script>
@@ -1240,7 +1257,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
  }
  function backToStart(){
   stopReplay();cancelDrag();stopTimer();Q('dialog[open]').forEach(d=>closeDialog(d.id));
-  const keepMode=arcade.kind;arcadeExit();
+  const keepMode=arcade.kind;arcadeExit();netTeardownOnHome();
   started=false;$('app').classList.remove('started');$('startScreen').hidden=false;
   document.documentElement.classList.add('is-home');mountSettings(true);
   draft=clone(settings);renderDraft();renderHomeStats();$('homeError').hidden=true;
@@ -1273,7 +1290,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
  $('homeResetBtn').addEventListener('click',()=>{draft={...DEFAULTS};renderDraft();});
  $('homeHelpBtn').addEventListener('click',()=>showDialog('helpDialog'));
  $('homeProgressBtn').addEventListener('click',()=>{renderProgress();renderHomeStats();showDialog('progressDialog');});
- $('homeBtn').addEventListener('click',backToStart);$('homeResumeBtn').addEventListener('click',resumeTraining);
+ $('homeBtn').addEventListener('click',()=>{if(match&&match.active&&!confirm('比赛中离开将视为弃权，确定退出？'))return;backToStart();});$('homeResumeBtn').addEventListener('click',resumeTraining);
  $('positionPicks').addEventListener('click',e=>{const b=e.target.closest('[data-position]');if(!b||b.disabled)return;draft.position=b.dataset.position;renderDraft();});
  $('settingsDialog').addEventListener('close',()=>{if(!started){mountSettings(true);draft=clone(settings);renderDraft();}});
 
@@ -1379,7 +1396,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
   renderAll();renderPool();
   setTimeout(()=>playSituationIntro(),80);
  }
- function nextQuestion(scroll=true){stopSituationIntro(false);
+ function nextQuestion(scroll=true){stopSituationIntro(false);if(match&&match.active)return;
   if(arcade.active&&arcade.kind==='daily'){arcade.idx++;if(arcade.idx>=arcade.queue.length){dailyFinish();return;}updateArcadeHud();loadTask(arcade.queue[arcade.idx]);return;}
   if(arcade.active&&arcade.kind==='duel')return;
   loadTask(drawQuestion());}
@@ -1572,8 +1589,9 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
    for(const p of roles()){const x=stats.positions[p]||(stats.positions[p]={total:0,correct:0});x.total++;if(grades[p].ok)x.correct++;}
    const k=current.scene.outs+'-'+current.scene.mask,c=stats.coverage[k]||(stats.coverage[k]={total:0,correct:0});c.total++;if(ok)c.correct++;
   }
-  const sc=applyScore(ok,timeLeft);
+  const sc=match&&match.active?{gain:0,mult:1,broke:false}:applyScore(ok,timeLeft);
   persist();renderAll();updateArcadeHud();
+  if(match&&match.active){ok?snd.correct():snd.wrong();renderResults();renderPool();initReplay();if(net.role==='host')matchApply(decision);else netSend({t:'ans',a:{move:plans[focus].move,action:plans[focus].action,target:plans[focus].target}});return true;}
   if(arcade.active&&arcade.kind==='duel'){duelAfterSubmit(ok,sc);return true;}
   renderResults();renderPool();initReplay();
   if(ok){const cs=arcade.session?arcade.session.combo:0;snd.correct();if(cs>0&&cs%5===0)snd.combo();scorePop('+'+sc.gain);if(cs>=3)burstConfetti();}
@@ -1864,6 +1882,218 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
   fitMobileBoard();
  }
 
+ // ===== 联机对战：PeerJS 信令进房 + 3×3 真实比赛模拟 =====
+ // 房主是比赛权威端：跑比赛状态机、抽题、判分；客人作答后回传，事件广播同步。
+ let match=null;
+ const net={peer:null,conn:null,role:null,code:'',name:'',peerName:'',ready:false};
+ const NET_CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+ function netCode(){let s='';for(let i=0;i<5;i++)s+=NET_CODE_CHARS[Math.floor(Math.random()*NET_CODE_CHARS.length)];return s;}
+ function loadPeerJS(cb){
+  if(window.Peer)return cb(true);
+  const urls=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
+  let i=0;(function next(){if(i>=urls.length)return cb(false);const s=document.createElement('script');s.src=urls[i++];s.onload=()=>cb(true);s.onerror=next;document.head.appendChild(s);})();
+ }
+ function netSend(o){try{if(net.conn&&net.conn.open)net.conn.send(o);}catch(_){}}
+ function netStatus(t){const n=$('netStatus');if(n)n.textContent=t;}
+ function netTeardown(msg){
+  if(msg)toast(msg);
+  try{if(net.conn)net.conn.close();}catch(_){}
+  try{if(net.peer)net.peer.destroy();}catch(_){}
+  net.peer=null;net.conn=null;net.role=null;net.code='';net.peerName='';net.ready=false;
+  match=null;$('duelOverlay').hidden=true;$('matchStrip').hidden=true;stopTimer();clearHint();
+  $('netStartBtn').hidden=true;netStatus('');renderArcadeHome();updateArcadeHud();
+ }
+ function netTeardownOnHome(){if(match||net.peer||net.conn){if(match&&!match.over)netSend({t:'bye'});netTeardown();}}
+ function netOpenDialog(){if(match&&match.active){toast('正在比赛中，请先退出。');return;}netStatus(net.ready?'已连接 '+net.peerName:'');showDialog('netDialog');}
+ function netHost(){
+  net.name=($('netName').value.trim()||'球员一').slice(0,8);
+  netStatus('正在加载联机组件…');
+  loadPeerJS(ok=>{
+   if(!ok){netStatus('联机组件加载失败，请检查网络后重试。');return;}
+   net.role='host';net.code=netCode();
+   const peer=new Peer('bbq-'+net.code,{debug:0});net.peer=peer;
+   peer.on('open',()=>netStatus('房间已创建！把口令发给对方：'+net.code+' — 等待加入…'));
+   peer.on('connection',conn=>{if(net.conn){try{conn.close();}catch(_){}return;}net.conn=conn;netBindConn(conn);});
+   peer.on('error',e=>{netStatus(e.type==='unavailable-id'?'口令冲突，请重新创建。':'联机错误：'+e.type);});
+  });
+ }
+ function netJoin(){
+  const code=($('netCode').value.trim()||'').toUpperCase();
+  if(code.length<4){netStatus('请输入对方的 5 位口令。');return;}
+  net.name=($('netName').value.trim()||'球员二').slice(0,8);
+  netStatus('正在连接…');
+  loadPeerJS(ok=>{
+   if(!ok){netStatus('联机组件加载失败，请检查网络后重试。');return;}
+   net.role='guest';net.code=code;
+   const peer=new Peer({debug:0});net.peer=peer;
+   peer.on('open',()=>{const conn=peer.connect('bbq-'+code,{reliable:true});net.conn=conn;netBindConn(conn);});
+   peer.on('error',e=>{netStatus(e.type==='peer-unavailable'?'找不到该口令的房间，请核对。':'联机错误：'+e.type);});
+  });
+ }
+ function netBindConn(conn){
+  conn.on('open',()=>{
+   net.ready=true;netSend({t:'hello',name:net.name});
+   netStatus(net.role==='host'?'对方已加入！':'已连接，等待房主开始比赛…');
+   renderArcadeHome();
+  });
+  conn.on('data',netHandle);
+  conn.on('close',()=>{if(net.ready){netTeardown('对方已断开连接。');if(started)backToStart();}else netStatus('连接已关闭。');});
+  conn.on('error',()=>{});
+ }
+ function netHandle(m){
+  switch(m.t){
+   case 'hello':net.peerName=String(m.name||'对方').slice(0,8);netStatus(net.role==='host'?`已连接：${net.peerName} — 点下方按钮开始比赛`:`已连接房主：${net.peerName}`);if(net.role==='host')$('netStartBtn').hidden=false;renderArcadeHome();break;
+   case 'start':matchStart(m.innings||3);break;
+   case 'ask':matchGuestAsk(m);break;
+   case 'ans':matchRemoteAnswer(m);break;
+   case 'event':matchRenderState(m.ev.st);toast(m.ev.text);break;
+   case 'state':matchRenderState(m.st);break;
+   case 'end':matchEnd(m.st);break;
+   case 'bye':netTeardown('对方已离开比赛。');if(started)backToStart();break;
+  }
+ }
+ function matchSnapshot(){
+  return {half:match.half,innings:match.innings,score:match.score.slice(),outs:match.outs,bases:match.bases.slice(),def:match.def,over:match.over};
+ }
+ function matchNames(){
+  return net.role==='host'?[net.name,net.peerName||'对方']:[net.peerName||'房主',net.name];
+ }
+ function matchRenderState(st){
+  if(!st)return;
+  if(match&&match.active){match.half=st.half;match.score=st.score.slice();match.outs=st.outs;match.bases=st.bases.slice();match.def=st.def;}
+  const strip=$('matchStrip');strip.hidden=false;
+  const names=matchNames(),halfNo=Math.floor(st.half/2)+1,top=st.half%2===0;
+  strip.textContent=`第 ${halfNo} ${top?'上':'下'}半局 · 客队 ${names[0]} ${st.score[0]} : ${st.score[1]} ${names[1]} 主队 · ${st.outs} 出局`;
+  const myDef=st.def===net.role;
+  if(!myDef&&!st.over){
+   $('duelOverlay').hidden=false;
+   $('duelPanel').innerHTML=`<div class="duel-kicker">联机比赛 ${st.innings}×${st.innings}</div><h2>对方守备中</h2><p class="duel-hintline">${esc(strip.textContent)}</p><p class="duel-hintline">看屏幕稍候，比赛会自动推进。</p><button class="text-btn" id="matchQuitBtn" type="button">退出比赛</button>`;
+  }else if(!($('netDialog').open)){
+   $('duelOverlay').hidden=true;
+  }
+  updateArcadeHud();
+ }
+ function matchStart(innings){
+  match={innings:innings||3,half:0,score:[0,0],outs:0,bases:[false,false,false],def:'guest',used:new Set(),pending:false,over:false,halfRuns:0,line:[[],[]],cur:null,pace:2600,active:true,
+   stats:[{q:0,out:0,hit:0,run:0},{q:0,out:0,hit:0,run:0}]};
+  closeDialog('netDialog');snd.start();updateArcadeHud();renderArcadeHome();
+  matchBeginHalf();
+ }
+ function matchBeginHalf(){
+  match.outs=0;match.bases=[false,false,false];match.halfRuns=0;match.used.clear();
+  match.def=match.half%2===0?'guest':'host';
+  netSend({t:'state',st:matchSnapshot()});matchRenderState(matchSnapshot());
+  toast(match.def===net.role?'你的守备半局开始！':'对方进入守备半局');
+  matchScheduleNext(900);
+ }
+ function matchScheduleNext(ms){setTimeout(()=>{if(match&&!match.over)matchNextPlate();},ms!=null?ms:match.pace);}
+ function matchNextPlate(){
+  if(!match||match.over)return;
+  if(match.outs>=3){matchEndHalf();return;}
+  // 干净安打（无守备题）概率随连续次数衰减，最多连续 2 次，保证半局必然出现守备机会。
+  const cs=match.cleanStreak||0;
+  if(cs<2&&Math.random()<0.38/(1+cs*1.3)){matchEv('hit',1);return;}
+  const mask=(match.bases[0]?1:0)+(match.bases[1]?2:0)+(match.bases[2]?4:0);
+  const pool=E.scenes.filter(s=>s.cat!=='force'&&!(s.cat==='popup'&&s.infieldFly)&&s.outs===match.outs&&s.mask===mask);
+  let fresh=pool.filter(s=>!match.used.has(s.id));
+  if(!fresh.length){match.used.clear();fresh=pool;}
+  if(!fresh.length){matchEv('hit',1);return;}
+  const sc=random(fresh);match.used.add(sc.id);
+  const pos=random(sc.positions);
+  match.cur={sid:sc.id,focus:pos};
+  if(match.def===net.role){loadTask({scene:sc,focus:pos,roles:[pos],key:'match@'+sc.id+'@'+pos});}
+  else{match.pending=true;netSend({t:'ask',sid:sc.id,focus:pos});}
+ }
+ function matchAdvance(adv){
+  let runs=0;const b=match.bases;
+  for(let i=2;i>=0;i--){if(b[i]){const nb=i+1+adv;if(nb>=3){b[i]=false;runs++;}else{b[nb]=true;b[i]=false;}}}
+  if(adv>=4)runs++;else b[adv-1]=true;
+  return runs;
+ }
+ function matchEv(kind,adv){
+  const defIdx=match.def==='host'?0:1,st=match.stats[defIdx];
+  if(kind==='hit')match.cleanStreak=(match.cleanStreak||0)+1;else match.cleanStreak=0;
+  if(kind!=='hit')st.q++;
+  let text;
+  if(kind==='dp'){match.outs+=2;st.out+=2;text='双杀！打者与跑者齐出局';}
+  else if(kind==='out'){match.outs++;st.out++;text='打者出局';}
+  else{
+   const runs=matchAdvance(adv);
+   match.score[1-defIdx]+=runs;st.hit++;st.run+=runs;match.halfRuns+=runs;
+   text='守备失误，被'+(adv===1?'安打':adv===2?'二垒打':'三垒打')+(runs?`，失 ${runs} 分`:'');
+  }
+  const ev={kind,text,st:matchSnapshot(),sid:match.cur&&match.cur.sid,focus:match.cur&&match.cur.focus};
+  netSend({t:'event',ev});matchRenderState(ev.st);toast(text);
+  matchScheduleNext(match.outs>=3?1300:null);
+ }
+ function matchApply(decision){
+  if(!match||match.over||!decision)return;
+  const g=Object.values(decision.grades)[0];
+  const okAll=Object.values(decision.grades).every(x=>x.ok);
+  let kind;
+  if(okAll){kind=decision.solution&&String(decision.solution.id).indexOf('-dp')>=0&&match.outs<2&&match.bases[0]?'dp':'out';}
+  else{
+   const wrong=(g.move?0:1)+(g.action?0:1)+(g.target?0:1);
+   kind=wrong<=1?'hit1':wrong===2?'hit2':'hit3';
+  }
+  matchEv(kind,kind==='hit1'?1:kind==='hit2'?2:3);
+ }
+ function matchRemoteAnswer(m){
+  if(!match||!match.cur||!match.pending)return;
+  match.pending=false;
+  const sc=E.BY_ID[match.cur.sid];
+  if(!sc)return;
+  matchApply(E.evaluate(sc,{[match.cur.focus]:m.a},[match.cur.focus]));
+ }
+ function matchGuestAsk(m){
+  if(!match)return;
+  const sc=E.BY_ID[m.sid];
+  if(!sc)return;
+  match.cur={sid:m.sid,focus:m.focus};
+  $('duelOverlay').hidden=true;
+  loadTask({scene:sc,focus:m.focus,roles:[m.focus],key:'match@'+m.sid+'@'+m.focus});
+ }
+ function matchEndHalf(){
+  const batIdx=match.def==='host'?1:0;
+  match.line[batIdx][Math.floor(match.half/2)]=match.halfRuns;
+  match.half++;
+  if(match.half>=match.innings*2){matchFinish();return;}
+  toast('半局结束 · 攻守交换');
+  matchBeginHalf();
+ }
+ function matchFinish(){
+  match.over=true;
+  const st=matchSnapshot();st.line=match.line.map(r=>r.slice());st.stats=JSON.parse(JSON.stringify(match.stats));
+  netSend({t:'end',st});matchEnd(st);
+ }
+ function matchEnd(st){
+  if(match)match.over=true;
+  stopTimer();clearHint();$('duelOverlay').hidden=true;
+  const myIdx=net.role==='host'?0:1,names=[net.name,net.peerName];
+  const win=st.score[0]===st.score[1]?-1:(st.score[0]>st.score[1]?0:1);
+  if(win===myIdx)snd.win();else if(win>=0)snd.wrong();else snd.correct();
+  const mine=st.stats[myIdx];
+  const inningsRow=[...Array(st.innings).keys()].map(i=>`<th>${i+1}</th>`).join('');
+  const row=i=>`<tr><th>${i===0?'客':'主'} ${esc(names[i]||'—')}${i===myIdx?'（你）':''}</th>${[...Array(st.innings).keys()].map(k=>`<td>${st.line[i][k]==null?'-':st.line[i][k]}</td>`).join('')}<td><b>${st.score[i]}</b></td></tr>`;
+  $('matchResultBody').innerHTML=`
+   <div style="text-align:center;margin-bottom:8px"><h2>${win<0?'🤝 势均力敌，平局！':`🏆 ${esc(names[win]||'')} 获胜！`}</h2><p class="setting-info">客队 ${st.score[0]} : ${st.score[1]} 主队</p></div>
+   <table class="ls-table"><tr><th></th>${inningsRow}<th>R</th></tr>${row(0)}${row(1)}</table>
+   <p class="setting-info" style="margin-top:12px">你的守备：面对 ${mine.q} 打席 · 制造 ${mine.out} 个出局 · 被安打 ${mine.hit} 支 · 失 ${mine.run} 分</p>
+   <p class="tiny-note" style="margin-top:8px">联机比赛成绩不计入训练统计；任何一方断线比赛即中止。</p>`;
+  showDialog('matchDialog');updateArcadeHud();renderArcadeHome();
+ }
+ function matchExitByUser(){if(confirm('退出联机比赛？对方将收到通知，本局作废。')){netSend({t:'bye'});netTeardown();backToStart();}}
+ $('netHostBtn').addEventListener('click',netHost);
+ $('netJoinBtn').addEventListener('click',netJoin);
+ $('netCode').addEventListener('keydown',e=>{if(e.key==='Enter')netJoin();});
+ $('netStartBtn').addEventListener('click',()=>{if(!net.ready||net.role!=='host')return;$('netStartBtn').hidden=true;netSend({t:'start',innings:3});matchStart(3);});
+ $('matchDoneBtn').addEventListener('click',()=>closeDialog('matchDialog'));
+ $('matchShareBtn').addEventListener('click',()=>{
+  if(!match)return;
+  copyText(`守备练习簿 · 联机比赛 ${match.innings}×${match.innings}\n${matchNames()[0]} ${match.score[0]} : ${match.score[1]} ${matchNames()[1]}`);
+ });
+ $('matchDialog').addEventListener('close',()=>{if(match&&match.over)backToStart();});
+
  // Deliberately small test interface; all gameplay logic remains local.
  window.BaseballTrainer={
   version:'4.5-arcade',report,engine:E,home:backToStart,resume:resumeTraining,
@@ -1871,6 +2101,11 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
   arcade:()=>({kind:arcade.kind,active:arcade.active,idx:arcade.idx,queueLen:arcade.queue.length,session:clone(arcade.session),duel:duelState?{names:duelState.names.slice(),count:duelState.count,idx:duelState.idx,turn:duelState.turn,cur:clone(duelState.cur),players:clone(duelState.players)}:null}),
   startDaily,startDuel:(n,c)=>startDuel(Array.isArray(n)&&n.length===2?n:['球员一','球员二'],c||10),
   hint:giveHint,timerLeft,forceTimeout:()=>timerExpire(),dailyHistory:daily,duelLog:()=>duelLog.slice(),
+  match:()=>match?{active:match.active,half:match.half,score:match.score.slice(),outs:match.outs,bases:match.bases.slice(),def:match.def,over:match.over,pace:match.pace,cur:match.cur}:null,
+  net:()=>({role:net.role,ready:net.ready,code:net.code,peerName:net.peerName,open:!!(net.conn&&net.conn.open)}),
+  matchFast:v=>{if(match)match.pace=v?300:2600;},
+  netStart:()=>{if(net.ready&&net.role==='host'){netSend({t:'start',innings:3});matchStart(3);}},
+  matchStartLocal:()=>{if(!match){net.role='host';net.name=net.name||'房主';matchStart(3);}},
   load:(id,p,mode='single')=>{if(!started)enterTraining();const sc=E.BY_ID[id];if(!sc||mode==='single'&&!sc.roles[p])throw new Error('Unknown scenario or role');settings.mode=mode;settings.position='ALL';settings.outs='ALL';settings.mask='ALL';settings.cat='ALL';settings.review=false;loadTask({scene:sc,focus:mode==='team'?sc.main:p,roles:mode==='team'?[sc.main,...sc.positions.filter(x=>x!==sc.main)]:[p],key:id+'@'+(mode==='team'?'TEAM':p)});},
   setFilters:s=>{if(!started)enterTraining();settings=safeSettings({...settings,...s});resetDraw();persist();nextQuestion(false);},
   selectRole,move:pickMove,action:pickAction,throw:pickThrow,submit,next:()=>nextQuestion(false),pool:()=>getPool().map(t=>({id:t.scene.id,focus:t.focus,key:t.key})),stopReplay,
@@ -1897,7 +2132,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
  function newSession(){return {score:0,combo:0,maxCombo:0,correct:0,total:0,hints:0};}
  function comboMult(combo){return Math.min(1+.25*Math.max(0,combo-1),3);}
  function fmtMult(m){return '×'+(Math.round(m*100)/100);}
- function timerSeconds(){if(!started)return 0;if(arcade.kind==='daily')return 10;if(arcade.kind==='duel')return 12;if(settings.timer&&settings.timer!=='off')return +settings.timer;return 0;}
+ function timerSeconds(){if(!started)return 0;if(match&&match.active)return 12;if(arcade.kind==='daily')return 10;if(arcade.kind==='duel')return 12;if(settings.timer&&settings.timer!=='off')return +settings.timer;return 0;}
  function startTimer(){stopTimer();const sec=timerSeconds();if(!sec||!current||answered)return;timerState={left:sec,total:sec,last:Date.now(),lastTick:Math.ceil(sec),iv:0};$('timerWrap').hidden=false;renderTimer();timerState.iv=setInterval(tickTimer,100);}
  function tickTimer(){const t=timerState;if(!t)return;if(document.hidden||Q('dialog[open]').length>0||!$('duelOverlay').hidden){t.last=Date.now();return;}const now=Date.now();t.left=Math.max(0,t.left-(now-t.last)/1000);t.last=now;const s=Math.ceil(t.left);if(t.left<=3&&t.left>0&&s<t.lastTick){t.lastTick=s;snd.tick();}renderTimer();if(t.left<=0){clearInterval(t.iv);t.iv=0;timerExpire();}}
  function renderTimer(){const t=timerState;if(!t)return;$('timerNum').textContent=t.left.toFixed(1);$('timerBar').style.width=(t.left/t.total*100)+'%';$('timerWrap').classList.toggle('urgent',t.left<=3.05);}
@@ -1917,6 +2152,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
  function scorePop(text,bad=false){const host=$('ptsVal');if(!host||!text)return;const n=document.createElement('span');n.className='score-pop'+(bad?' bad':'');n.textContent=text;host.parentElement.appendChild(n);setTimeout(()=>n.remove(),1150);}
  function burstConfetti(){if(reduceMotion.matches)return;const host=$('confettiHost');if(!host)return;const colors=['#c5f281','#7ee4b0','#8bc9ff','#f9c77b','#ff9c94'];for(let i=0;i<16;i++){const n=document.createElement('i');n.style.left=(8+Math.random()*84)+'%';n.style.background=colors[i%colors.length];n.style.animationDelay=(Math.random()*.18)+'s';n.style.animationDuration=(.75+Math.random()*.55)+'s';host.appendChild(n);setTimeout(()=>n.remove(),1500);}}
  function updateArcadeHud(){
+  if(match&&match.active){$('arcadeChip').hidden=false;$('arcadeChip').textContent='联机比赛 · 退出';$('arcadeProg').hidden=true;return;}
   const S=arcade.session;
   $('ptsVal').textContent=S?S.score:0;
   $('multVal').textContent=fmtMult(S?comboMult(S.combo):1);
@@ -1985,6 +2221,8 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
   if($c){const last=duelLog[duelLog.length-1];
    if(last){const wi=last.scores[0]===last.scores[1]?-1:(last.scores[0]>last.scores[1]?0:1);$c.textContent=wi<0?`上局平局 ${last.scores[0]}:${last.scores[1]}`:`上局 ${last.names[wi]} 胜`;}}
   else if($c)$c.textContent='先来一局';
+  const $n=$('netChip');
+  if($n)$n.textContent=match&&match.active?'比赛中':net.ready?`已连接 ${net.peerName||'…'}`:'未连接';
  }
  function openDuelSetup(){
   const pool=getPool({...DEFAULTS});
@@ -2073,13 +2311,14 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
   showDialog('duelResultDialog');
  }
  function arcadeExit(){arcade.kind='free';arcade.active=false;arcade.session=null;arcade.queue=[];arcade.idx=0;duelState=null;forceSubmit=false;$('duelOverlay').hidden=true;stopTimer();clearHint();}
- Q('[data-mode-card]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.modeCard==='daily')startDaily();else openDuelSetup();}));
- $('arcadeChip').addEventListener('click',()=>{if(arcade.kind==='duel')duelAbort();else if(arcade.kind==='daily'){if(confirm('退出每日挑战？本局成绩不会记录。'))backToStart();}});
+ Q('[data-mode-card]').forEach(b=>b.addEventListener('click',()=>{const m=b.dataset.modeCard;if(m==='daily')startDaily();else if(m==='duel')openDuelSetup();else netOpenDialog();}));
+ $('arcadeChip').addEventListener('click',()=>{if(match&&match.active)matchExitByUser();else if(arcade.kind==='duel')duelAbort();else if(arcade.kind==='daily'){if(confirm('退出每日挑战？本局成绩不会记录。'))backToStart();}});
  $('hintBtn').addEventListener('click',giveHint);
  $('duelPanel').addEventListener('click',e=>{
   if(e.target.id==='duelGoBtn')duelBeginTurn();
   else if(e.target.id==='duelQuitBtn')duelAbort();
   else if(e.target.id==='duelNextBtn')duelNext();
+  else if(e.target.id==='matchQuitBtn')matchExitByUser();
  });
  $('duelCountOptions').addEventListener('click',e=>{const b=e.target.closest('[data-count]');if(!b)return;Q('#duelCountOptions button').forEach(x=>x.classList.toggle('active',x===b));});
  $('duelStartBtn').addEventListener('click',()=>{
