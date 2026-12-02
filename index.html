@@ -1889,73 +1889,125 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
   fitMobileBoard();
  }
 
- // ===== 联机对战：PeerJS 信令进房 + 3×3 真实比赛模拟 =====
+ // ===== 联机对战：公共 MQTT broker WSS 中转 + 3×3 真实比赛模拟 =====
  // 房主是比赛权威端：跑比赛状态机、抽题、判分；客人作答后回传，事件广播同步。
+ // 传输为手写最小 MQTT 3.1.1 客户端（WebSocket 二进制帧，仅 CONNECT/SUBSCRIBE/PUBLISH/PINGREQ）：
+ // 零外部脚本、不依赖信令服务器与 NAT 打洞，消息经 broker 中转，国内可直接连。
  let match=null;
- const net={peer:null,conn:null,role:null,code:'',name:'',peerName:'',ready:false};
+ const net={role:null,code:'',name:'',peerName:'',ready:false,guestId:null};
  const NET_CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
  function netCode(){let s='';for(let i=0;i<5;i++)s+=NET_CODE_CHARS[Math.floor(Math.random()*NET_CODE_CHARS.length)];return s;}
- function loadPeerJS(cb){
-  if(window.Peer)return cb(true);
-  const urls=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
-  let i=0;(function next(){if(i>=urls.length)return cb(false);const s=document.createElement('script');s.src=urls[i++];s.onload=()=>cb(true);s.onerror=next;document.head.appendChild(s);})();
+ const MQTT_BROKERS=['wss://broker-cn.emqx.io:8084/mqtt','wss://broker.emqx.io:8084/mqtt'];
+ let mq=null,mqTry=0;
+ function mqLen(n){const o=[];do{let b=n&127;n>>=7;if(n)b|=128;o.push(b);}while(n);return o;}
+ function mqPkt(t,f,body){return new Uint8Array([t<<4|f,...mqLen(body.length),...body]);}
+ function mqStr(s){const b=new TextEncoder().encode(s);return [b.length>>8,b.length&255,...b];}
+ function mqConnect(url){
+  const me={ws:null,cid:'bq'+Math.random().toString(36).slice(2,10),topic:'bbqm/'+net.code,keep:0,open:false,dead:false};
+  mq=me;
+  const ws=new WebSocket(url,'mqtt');ws.binaryType='arraybuffer';me.ws=ws;
+  const bye=JSON.stringify({t:'bye',r:net.role,cid:me.cid});
+  const body=[0,4,77,81,84,84,4,0x06,0,60,...mqStr(me.cid),...mqStr(me.topic),...mqStr(bye)];
+  const fail=setTimeout(()=>{if(!me.dead){me.dead=true;try{ws.close();}catch(_){}}},16000);
+  ws.onopen=()=>ws.send(mqPkt(1,0,body));
+  ws.onmessage=ev=>{
+   const u=new Uint8Array(ev.data);let i=0;const type=u[i++]>>4;
+   let rem=0,mul=1,b;do{b=u[i++];rem+=(b&127)*mul;mul*=128;}while(b&128);
+   const seg=u.subarray(i,i+rem);
+   if(type===2){ // CONNACK
+    if(seg[1]!==0){me.dead=true;try{ws.close();}catch(_){}return;}
+    clearTimeout(fail);me.open=true;
+    ws.send(mqPkt(8,2,[0,1,...mqStr(me.topic),0])); // SUBSCRIBE QoS0
+    me.keep=setInterval(()=>{try{ws.send(new Uint8Array([0xC0,0]));}catch(_){}},25000);
+    mqReady(me);
+   }else if(type===9){ // SUBACK
+    if(window.__mqLog)window.__mqLog.push({dir:'suback',t:Date.now(),granted:seg.length>2?seg[seg.length-1]:-1});
+   }else if(type===3){ // PUBLISH QoS0
+    const tl=(seg[0]<<8)|seg[1];
+    const payload=new TextDecoder().decode(seg.subarray(2+tl));
+    if(mq===me){
+     if(window.__mqLog)window.__mqLog.push({dir:'in',t:Date.now(),topic:new TextDecoder().decode(seg.subarray(2,2+tl)),raw:payload.slice(0,60)});
+     let m=null;try{m=JSON.parse(payload);}catch(_){return;}
+     mqOnMsg(m);
+    }
+   }
+  };
+  ws.onclose=()=>{
+   clearInterval(me.keep);
+   if(me.dead||mq!==me)return;
+   mq=null;
+   if(!me.open){mqTry++;netTransport();return;} // 换下一条线路
+   net.ready=false;net.guestId=null;
+   netTeardown('联机连接已断开。');if(started)backToStart();
+  };
+  ws.onerror=()=>{};
  }
- function netSend(o){try{if(net.conn&&net.conn.open)net.conn.send(o);}catch(_){}}
+ function netTransport(){
+  if(mqTry>=MQTT_BROKERS.length){netStatus('联机服务器连接失败，请稍后重试或检查网络。');return;}
+  netStatus(mqTry?'线路 1 不通，正在尝试备用线路…':'正在连接联机服务器…');
+  mqConnect(MQTT_BROKERS[mqTry++]);
+ }
+ function mqReady(me){
+  mqTry=0;net.ready=true;me.url=me.ws.url;
+  if(window.__mqLog)window.__mqLog.push({dir:'ready',t:Date.now(),url:me.ws.url,cid:me.cid,topic:me.topic});
+  if(net.role==='guest'){netSend({t:'hello',name:net.name});netStatus('已连接，等待房主开始比赛…');}
+  else netStatus('房间已创建！把口令发给对方：'+net.code+' — 等待加入…');
+  renderArcadeHome();
+ }
+ function netSend(o){
+  if(!mq||!mq.open)return;
+  try{
+   // MQTT PUBLISH 只有 topic 带长度前缀，payload 是裸字节。
+   const msg={...o,r:net.role,cid:mq.cid};
+   const body=[...mqStr(mq.topic),...new TextEncoder().encode(JSON.stringify(msg))];
+   mq.ws.send(mqPkt(3,0,body));
+   if(window.__mqLog)window.__mqLog.push({dir:'out',t:Date.now(),m:msg});
+  }catch(_){}
+ }
+ function mqDisconnect(){if(!mq)return;mq.dead=true;clearInterval(mq.keep);try{mq.ws.close();}catch(_){}mq=null;}
+ function mqOnMsg(m){
+  if(m.r===net.role)return; // 只处理对方消息（broker 不回发，双保险）
+  if(net.role==='host'){
+   if(m.t==='hello'){
+    if(net.guestId&&m.cid!==net.guestId){netSend({t:'full'});return;}
+    net.guestId=m.cid;net.peerName=String(m.name||'对方').slice(0,8);
+    netStatus(`已连接：${net.peerName} — 点下方按钮开始比赛`);$('netStartBtn').hidden=false;renderArcadeHome();return;
+   }
+   if(m.cid!==net.guestId)return; // 只认第一位加入者
+  }else if(m.t==='hello')return; // 客人忽略同房间其他客人
+  netHandle(m);
+ }
  function netStatus(t){const n=$('netStatus');if(n)n.textContent=t;}
  function netTeardown(msg){
   if(msg)toast(msg);
-  try{if(net.conn)net.conn.close();}catch(_){}
-  try{if(net.peer)net.peer.destroy();}catch(_){}
-  net.peer=null;net.conn=null;net.role=null;net.code='';net.peerName='';net.ready=false;
+  mqDisconnect();
+  net.role=null;net.code='';net.peerName='';net.guestId=null;net.ready=false;
   match=null;$('duelOverlay').hidden=true;$('matchStrip').hidden=true;stopTimer();clearHint();
   $('netStartBtn').hidden=true;netStatus('');renderArcadeHome();updateArcadeHud();
  }
- function netTeardownOnHome(){if(match||net.peer||net.conn){if(match&&!match.over)netSend({t:'bye'});netTeardown();}}
+ function netTeardownOnHome(){if(match||mq){if(match&&!match.over)netSend({t:'bye'});netTeardown();}}
  function netOpenDialog(){if(match&&match.active){toast('正在比赛中，请先退出。');return;}netStatus(net.ready?'已连接 '+net.peerName:'');showDialog('netDialog');}
  function netHost(){
   net.name=($('netName').value.trim()||'球员一').slice(0,8);
-  netStatus('正在加载联机组件…');
-  loadPeerJS(ok=>{
-   if(!ok){netStatus('联机组件加载失败，请检查网络后重试。');return;}
-   net.role='host';net.code=netCode();
-   const peer=new Peer('bbq-'+net.code,{debug:0});net.peer=peer;
-   peer.on('open',()=>netStatus('房间已创建！把口令发给对方：'+net.code+' — 等待加入…'));
-   peer.on('connection',conn=>{if(net.conn){try{conn.close();}catch(_){}return;}net.conn=conn;netBindConn(conn);});
-   peer.on('error',e=>{netStatus(e.type==='unavailable-id'?'口令冲突，请重新创建。':'联机错误：'+e.type);});
-  });
+  net.role='host';net.code=netCode();net.ready=false;net.guestId=null;
+  mqTry=0;netTransport();
  }
  function netJoin(){
   const code=($('netCode').value.trim()||'').toUpperCase();
   if(code.length<4){netStatus('请输入对方的 5 位口令。');return;}
   net.name=($('netName').value.trim()||'球员二').slice(0,8);
-  netStatus('正在连接…');
-  loadPeerJS(ok=>{
-   if(!ok){netStatus('联机组件加载失败，请检查网络后重试。');return;}
-   net.role='guest';net.code=code;
-   const peer=new Peer({debug:0});net.peer=peer;
-   peer.on('open',()=>{const conn=peer.connect('bbq-'+code,{reliable:true});net.conn=conn;netBindConn(conn);});
-   peer.on('error',e=>{netStatus(e.type==='peer-unavailable'?'找不到该口令的房间，请核对。':'联机错误：'+e.type);});
-  });
- }
- function netBindConn(conn){
-  conn.on('open',()=>{
-   net.ready=true;netSend({t:'hello',name:net.name});
-   netStatus(net.role==='host'?'对方已加入！':'已连接，等待房主开始比赛…');
-   renderArcadeHome();
-  });
-  conn.on('data',netHandle);
-  conn.on('close',()=>{if(net.ready){netTeardown('对方已断开连接。');if(started)backToStart();}else netStatus('连接已关闭。');});
-  conn.on('error',()=>{});
+  net.role='guest';net.code=code;net.ready=false;
+  mqTry=0;netTransport();
  }
  function netHandle(m){
   switch(m.t){
-   case 'hello':net.peerName=String(m.name||'对方').slice(0,8);netStatus(net.role==='host'?`已连接：${net.peerName} — 点下方按钮开始比赛`:`已连接房主：${net.peerName}`);if(net.role==='host')$('netStartBtn').hidden=false;renderArcadeHome();break;
-   case 'start':matchStart(m.innings||3);break;
+   case 'start':if(m.name)net.peerName=String(m.name).slice(0,8);matchStart(m.innings||3);break;
    case 'ask':matchGuestAsk(m);break;
    case 'ans':matchRemoteAnswer(m);break;
    case 'event':matchRenderState(m.ev.st);toast(m.ev.text);break;
    case 'state':matchRenderState(m.st);break;
    case 'end':matchEnd(m.st);break;
+   case 'full':netStatus('该口令的房间已有人，请向房主确认口令。');mqDisconnect();net.ready=false;break;
    case 'bye':netTeardown('对方已离开比赛。');if(started)backToStart();break;
   }
  }
@@ -2077,7 +2129,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
  function matchEnd(st){
   if(match)match.over=true;
   stopTimer();clearHint();$('duelOverlay').hidden=true;
-  const myIdx=net.role==='host'?0:1,names=[net.name,net.peerName];
+  const myIdx=net.role==='host'?0:1,names=net.role==='host'?[net.name,net.peerName||'对方']:[net.peerName||'房主',net.name];
   const win=st.score[0]===st.score[1]?-1:(st.score[0]>st.score[1]?0:1);
   if(win===myIdx)snd.win();else if(win>=0)snd.wrong();else snd.correct();
   const mine=st.stats[myIdx];
@@ -2094,7 +2146,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
  $('netHostBtn').addEventListener('click',netHost);
  $('netJoinBtn').addEventListener('click',netJoin);
  $('netCode').addEventListener('keydown',e=>{if(e.key==='Enter')netJoin();});
- $('netStartBtn').addEventListener('click',()=>{if(!net.ready||net.role!=='host')return;$('netStartBtn').hidden=true;netSend({t:'start',innings:3});matchStart(3);});
+ $('netStartBtn').addEventListener('click',()=>{if(!net.ready||net.role!=='host')return;$('netStartBtn').hidden=true;netSend({t:'start',innings:3,name:net.name});matchStart(3);});
  $('matchDoneBtn').addEventListener('click',()=>closeDialog('matchDialog'));
  $('matchShareBtn').addEventListener('click',()=>{
   if(!match)return;
@@ -2110,7 +2162,8 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
   startDaily,startDuel:(n,c)=>startDuel(Array.isArray(n)&&n.length===2?n:['球员一','球员二'],c||10),
   hint:giveHint,timerLeft,forceTimeout:()=>timerExpire(),dailyHistory:daily,duelLog:()=>duelLog.slice(),
   match:()=>match?{active:match.active,half:match.half,score:match.score.slice(),outs:match.outs,bases:match.bases.slice(),def:match.def,over:match.over,pace:match.pace,cur:match.cur}:null,
-  net:()=>({role:net.role,ready:net.ready,code:net.code,peerName:net.peerName,open:!!(net.conn&&net.conn.open)}),
+  net:()=>({role:net.role,ready:net.ready,code:net.code,peerName:net.peerName,open:!!(mq&&mq.open),guestId:net.guestId}),
+  mqDebug:{send:o=>netSend(o),raw:()=>mq?{cid:mq.cid,topic:mq.topic,url:mq.ws.url,open:mq.open}:null},
   matchFast:v=>{if(match)match.pace=v?300:2600;},
   netStart:()=>{if(net.ready&&net.role==='host'){netSend({t:'start',innings:3});matchStart(3);}},
   matchStartLocal:()=>{if(!match){net.role='host';net.name=net.name||'房主';matchStart(3);}},
