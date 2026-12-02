@@ -387,6 +387,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
 <div id="homeForm"></div>
 <div class="home-actions"><button class="btn btn-primary start-now" id="homeStartBtn" type="button"><svg aria-hidden="true" class="ui-icon" viewbox="0 0 24 24"><use href="#ui-play"></use></svg> 开始训练</button><button aria-label="恢复全部随机" class="btn reset-home" id="homeResetBtn" title="恢复全部随机" type="button"><svg aria-hidden="true" class="ui-icon" viewbox="0 0 24 24"><use href="#ui-reset"></use></svg></button></div>
 <button class="home-resume" hidden="" id="homeResumeBtn" type="button">继续刚才这题 <svg aria-hidden="true" class="ui-icon" viewbox="0 0 24 24"><use href="#ui-arrow"></use></svg></button>
+<p class="home-footnote" id="homeFootnote">守备练习簿 · 联机 2.1</p>
 </section>
 </div>
 </section>
@@ -1398,7 +1399,9 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
   renderAll();renderPool();
   setTimeout(()=>playSituationIntro(),80);
  }
- function nextQuestion(scroll=true){stopSituationIntro(false);if(match&&match.active)return;
+ function nextQuestion(scroll=true){stopSituationIntro(false);
+  if(match&&match.active){toast('联机比赛按比赛进程出题，答完会自动进入下一打席。');return;}
+  if(arcade.active&&arcade.kind==='daily'&&!answered){toast('每日挑战按固定顺序出题，提交后自动进入下一题。');return;}
   if(arcade.active&&arcade.kind==='daily'){arcade.idx++;if(arcade.idx>=arcade.queue.length){dailyFinish();return;}updateArcadeHud();loadTask(arcade.queue[arcade.idx]);return;}
   if(arcade.active&&arcade.kind==='duel')return;
   loadTask(drawQuestion());}
@@ -1572,6 +1575,8 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
   $('submitBtn').disabled=!answered&&!E.complete(a);
   $('submitBtn').textContent=answered?'下一题':allDone?'提交判断':E.complete(a)?'安排下一位':!a.move?'先选跑位':!a.action?'再选处理':'选传球目标';
   $('nextBtn').textContent=answered?'重播':'换题';
+  // 联机比赛与每日挑战按固定进程出题：作答前不允许换题（按钮直接隐藏，避免点了没反应）
+  $('nextBtn').hidden=!answered&&((match&&match.active)||(arcade.active&&arcade.kind==='daily'));
   $('dockLabel').textContent=answered?'已计分 · 重播不重复计分':settings.mode==='team'?`${done}/${roles().length} 个位置已安排`:'点选或拖动均可';
   renderMobileControls();
  }
