@@ -1919,7 +1919,9 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
     if(seg[1]!==0){try{ws.close();}catch(_){}return;}
     clearTimeout(fail);me.open=true;
     ws.send(mqPkt(8,2,[0,1,...mqStr(me.topic),0])); // SUBSCRIBE QoS0
-    me.keep=setInterval(()=>{try{ws.send(new Uint8Array([0xC0,0]));}catch(_){}},10000);
+    me.keep=setInterval(()=>{try{ws.send(new Uint8Array([0xC0,0]));}catch(_){}
+     // 持续健康探测：息屏/挂起不触发 visibilitychange，靠入站帧超时判定死链路
+     if(Date.now()-me.lastIn>25000){try{ws.close();}catch(_){}}},10000);
     mqReady(me);
    }else if(type===9){ // SUBACK
     if(window.__mqLog)window.__mqLog.push({dir:'suback',t:Date.now(),granted:seg.length>2?seg[seg.length-1]:-1});
@@ -1951,12 +1953,12 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
  function scheduleReconnect(){
   if(!net.wantAlive)return;
   netRetry++;
-  if(netRetry>10){netTeardown('自动重连失败，连接已断开。');if(started)backToStart();return;}
+  if(netRetry>30){netTeardown('自动重连失败，连接已断开。');if(started)backToStart();return;}
   const wait=Math.min(1000*(1<<(netRetry-1)),8000);
   clearTimeout(netRetryTimer);
   if(match&&match.active&&!match.over){
    $('duelOverlay').hidden=false;
-   $('duelPanel').innerHTML=`<div class="duel-kicker">联机比赛</div><h2>连接中断</h2><p class="duel-hintline">手机切到后台会暂时断开连接。<br/>正在自动重连（第 ${netRetry} 次），请保持页面在前台…</p><button class="text-btn" id="matchQuitBtn" type="button">退出比赛</button>`;
+   $('duelPanel').innerHTML=`<div class="duel-kicker">联机比赛</div><h2>连接中断</h2><p class="duel-hintline">手机切到后台会暂时断开连接。<br/>正在自动重连（第 ${netRetry} 次），总计会持续尝试约 4 分钟，请保持页面在前台…</p><button class="text-btn" id="matchQuitBtn" type="button">退出比赛</button>`;
   }else netStatus('连接中断，'+Math.round(wait/1000)+' 秒后自动重连…');
   netRetryTimer=setTimeout(()=>{mqTry=0;netTransport();},wait);
  }
@@ -1970,7 +1972,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
    if(mq.lastIn<=before){try{mq.ws.close();}catch(_){}} // 半开死链路：关闭后走自动重连
   },wait);
  }
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&net.wantAlive)probeWs(3500);});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&net.wantAlive)probeWs(3500);if(document.visibilityState==='visible')acquireWake();});
  window.addEventListener('online',()=>{if(net.wantAlive&&(!mq||!mq.open))scheduleReconnect();});
  function mqReady(me){
   mqTry=0;net.ready=true;netRetry=0;me.url=me.ws.url;
@@ -1988,8 +1990,11 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
    },4000);
   }else{
    netStatus('房间已创建！把口令发给对方：'+net.code+' — 等待加入…');
-   if(match&&match.active){ // 房主重连：广播当前比赛状态并等待对方回执
+   if(match&&match.active){ // 房主重连：广播当前比赛状态，等对方回执后自动恢复推进
     match.waiting=true;
+    if(!started)enterTraining();
+    matchRenderState(matchSnapshot());
+    enterWaiting();
     netSend({t:'state',st:matchSnapshot()});
     if(match.pending&&match.cur)netSend({t:'ask',sid:match.cur.sid,focus:match.cur.focus});
     netSend({t:'hostback'});
@@ -2018,9 +2023,10 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
     netSend({t:'hostack',name:net.name});
     if(match&&match.active&&!match.over){
      match.waiting=false;
+     clearInterval(waitTimer);
      netSend({t:'state',st:matchSnapshot()});
      if(match.pending&&match.cur)netSend({t:'ask',sid:match.cur.sid,focus:match.cur.focus});
-     else if(!match.cur)matchScheduleNext(500);
+     else matchScheduleNext(500); // 非待答状态（含重载恢复）一律推进下一打席
      $('duelOverlay').hidden=true;
      toast('对方已重连，比赛继续');
     }else{
@@ -2036,7 +2042,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
  function netStatus(t){const n=$('netStatus');if(n)n.textContent=t;}
  function netTeardown(msg){
   if(msg)toast(msg);
-  net.wantAlive=false;clearTimeout(netRetryTimer);clearInterval(helloIv);
+  net.wantAlive=false;clearTimeout(netRetryTimer);clearInterval(helloIv);clearInterval(waitTimer);releaseWake();sessionClear();
   mqDisconnect();
   net.role=null;net.code='';net.peerName='';net.guestId=null;net.ready=false;net.guestGone=false;
   match=null;$('duelOverlay').hidden=true;$('matchStrip').hidden=true;stopTimer();clearHint();
@@ -2047,14 +2053,60 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
  function netHost(){
   net.name=($('netName').value.trim()||'球员一').slice(0,8);
   net.role='host';net.code=netCode();net.ready=false;net.guestId=null;net.guestGone=false;net.wantAlive=true;
-  mqTry=0;netTransport();
+  mqTry=0;netSave();netTransport();
  }
  function netJoin(){
   const code=($('netCode').value.trim()||'').toUpperCase();
   if(code.length<4){netStatus('请输入对方的 5 位口令。');return;}
   net.name=($('netName').value.trim()||'球员二').slice(0,8);
   net.role='guest';net.code=code;net.ready=false;net.wantAlive=true;
-  mqTry=0;netTransport();
+  mqTry=0;netSave();netTransport();
+ }
+ // ===== 手机端健壮性：等待倒计时 / 会话持久化（页面被系统回收后恢复）/ 亮屏保持 =====
+ let waitTimer=0,wakeLock=null;
+ function enterWaiting(){
+  if(!match||!match.active||match.over||match.waiting)return;
+  match.waiting=true;
+  if(net.role==='host')net.guestGone=true;
+  clearInterval(waitTimer);
+  let left=180;
+  if(net.role==='guest'){
+   $('duelOverlay').hidden=false;
+   $('duelPanel').innerHTML=`<div class="duel-kicker">联机比赛</div><h2>房主连接中断</h2><p class="duel-hintline">对方可能切到后台了。<br/>对方回到前台后会自动重连，比赛自动继续。</p><p class="duel-hintline">等待剩余 <b id="waitLeft">${left}</b> 秒，超时结束比赛。</p><button class="text-btn" id="matchQuitBtn" type="button">退出比赛</button>`;
+  }else toast('对方连接中断，进入等待（3 分钟内重连可恢复）…');
+  waitTimer=setInterval(()=>{
+   left--;
+   const n=$('waitLeft');if(n)n.textContent=left;
+   if(left<=0){clearInterval(waitTimer);if(match&&match.waiting&&match.active&&!match.over){netTeardown('对方长时间未重连，比赛已结束。');if(started)backToStart();}}
+  },1000);
+ }
+ async function acquireWake(){
+  try{if('wakeLock' in navigator&&match&&match.active&&!match.over&&!wakeLock)wakeLock=await navigator.wakeLock.request('screen');}catch(_){}
+ }
+ function releaseWake(){try{if(wakeLock){wakeLock.release();wakeLock=null;}}catch(_){}}
+ const NET_KEY='bbq-net-session',MATCH_KEY='bbq-match-session';
+ function netSave(){try{sessionStorage.setItem(NET_KEY,JSON.stringify({role:net.role,code:net.code,name:net.name}));}catch(_){}}
+ function matchSave(){
+  if(net.role!=='host'||!match||!match.active||match.over)return;
+  try{sessionStorage.setItem(MATCH_KEY,JSON.stringify({...match,used:[...match.used]}));}catch(_){}
+ }
+ function sessionClear(){try{sessionStorage.removeItem(NET_KEY);sessionStorage.removeItem(MATCH_KEY);}catch(_){}}
+ function netRestoreOnBoot(){
+  try{
+   const n=JSON.parse(sessionStorage.getItem(NET_KEY)||'null');
+   if(!n||!n.role||!n.code)return;
+   net.role=n.role;net.code=n.code;net.name=String(n.name||'球员').slice(0,8);net.wantAlive=true;
+   if(n.role==='host'){
+    const m=JSON.parse(sessionStorage.getItem(MATCH_KEY)||'null');
+    if(m&&m.active&&!m.over){
+     match={...m,used:new Set(m.used||[]),active:true,waiting:true};
+     enterTraining();
+     if(match.cur&&match.def==='host'&&E.BY_ID[match.cur.sid])loadTask({scene:E.BY_ID[match.cur.sid],focus:match.cur.focus,roles:[match.cur.focus],key:'match@'+match.cur.sid+'@'+match.cur.focus});
+    }
+   }
+   toast('正在尝试恢复联机状态…');
+   mqTry=0;netTransport();
+  }catch(_){}
  }
  function netHandle(m){
   switch(m.t){
@@ -2070,16 +2122,8 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
    case 'bye':
     if(m.quit){netTeardown('对方已退出比赛。');if(started)backToStart();break;} // 主动退出
     if(net.role==='host'&&m.cid&&net.guestId&&m.cid!==net.guestId)break; // 无关连接的掉线
-    if(match&&match.active&&!match.over){ // 意外掉线（多为切后台）：等待自动重连，不再立即作废
-     match.waiting=true;
-     if(net.role==='host')net.guestGone=true;
-     toast('对方连接中断，等待重连…');
-     if(net.role==='guest'){
-      $('duelOverlay').hidden=false;
-      $('duelPanel').innerHTML=`<div class="duel-kicker">联机比赛</div><h2>房主连接中断</h2><p class="duel-hintline">对方可能切到后台了。<br/>房主回到前台后会自动重连，比赛自动继续。</p><button class="text-btn" id="matchQuitBtn" type="button">退出比赛</button>`;
-      setTimeout(()=>{if(match&&match.waiting&&match.active&&!match.over){netTeardown('房主长时间未重连，比赛已结束。');if(started)backToStart();}},120000);
-     }
-    }else{netTeardown('对方已离开。');if(started)backToStart();}
+    if(match&&match.active&&!match.over){enterWaiting();} // 意外掉线（多为切后台）：等待自动重连
+    else{netTeardown('对方已离开。');if(started)backToStart();}
     break;
   }
  }
@@ -2091,7 +2135,13 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
  }
  function matchRenderState(st){
   if(!st)return;
+  // 客人整页重载后没有本地 match：从状态快照重建镜像
+  if(!match&&st&&!st.over){
+   match={...st,used:new Set(),pending:false,cur:null,pace:2600,active:true,waiting:false,halfRuns:0,line:[[],[]],
+    stats:[{q:0,out:0,hit:0,run:0},{q:0,out:0,hit:0,run:0}]};
+  }
   if(match&&match.active){match.half=st.half;match.score=st.score.slice();match.outs=st.outs;match.bases=st.bases.slice();match.def=st.def;}
+  if(match&&match.active&&!match.over&&!started)enterTraining();
   const strip=$('matchStrip');strip.hidden=false;
   const names=matchNames(),halfNo=Math.floor(st.half/2)+1,top=st.half%2===0;
   strip.textContent=`第 ${halfNo} ${top?'上':'下'}半局 · 客队 ${names[0]} ${st.score[0]} : ${st.score[1]} ${names[1]} 主队 · ${st.outs} 出局`;
@@ -2109,11 +2159,13 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
    stats:[{q:0,out:0,hit:0,run:0},{q:0,out:0,hit:0,run:0}]};
   closeDialog('netDialog');snd.start();updateArcadeHud();renderArcadeHome();
   if(!started)enterTraining();
+  acquireWake();matchSave();
   matchBeginHalf();
  }
  function matchBeginHalf(){
   match.outs=0;match.bases=[false,false,false];match.halfRuns=0;match.used.clear();
   match.def=match.half%2===0?'guest':'host';
+  matchSave();
   netSend({t:'state',st:matchSnapshot()});matchRenderState(matchSnapshot());
   toast(match.def===net.role?'你的守备半局开始！':'对方进入守备半局');
   matchScheduleNext(900);
@@ -2135,6 +2187,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
   match.cur={sid:sc.id,focus:pos};
   if(match.def===net.role){loadTask({scene:sc,focus:pos,roles:[pos],key:'match@'+sc.id+'@'+pos});}
   else{match.pending=true;netSend({t:'ask',sid:sc.id,focus:pos});}
+  matchSave(); // 抽题即保存：重载恢复时 pending/cur 精确
  }
  function matchAdvance(adv){
   let runs=0;const b=match.bases;
@@ -2155,7 +2208,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
    text='守备失误，被'+(adv===1?'安打':adv===2?'二垒打':'三垒打')+(runs?`，失 ${runs} 分`:'');
   }
   const ev={kind,text,st:matchSnapshot(),sid:match.cur&&match.cur.sid,focus:match.cur&&match.cur.focus};
-  netSend({t:'event',ev});matchRenderState(ev.st);toast(text);
+  netSend({t:'event',ev});matchRenderState(ev.st);toast(text);matchSave();
   matchScheduleNext(match.outs>=3?1300:null);
  }
  function matchApply(decision){
@@ -2176,6 +2229,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
   const sc=E.BY_ID[match.cur.sid];
   if(!sc)return;
   matchApply(E.evaluate(sc,{[match.cur.focus]:m.a},[match.cur.focus]));
+  matchSave();
  }
  function matchGuestAsk(m){
   if(!match)return;
@@ -2201,6 +2255,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
  function matchEnd(st){
   if(match)match.over=true;
   net.wantAlive=false; // 比赛已结束，无需再维持重连
+  releaseWake();sessionClear();
   stopTimer();clearHint();$('duelOverlay').hidden=true;
   const myIdx=net.role==='host'?0:1,names=net.role==='host'?[net.name,net.peerName||'对方']:[net.peerName||'房主',net.name];
   const win=st.score[0]===st.score[1]?-1:(st.score[0]>st.score[1]?0:1);
@@ -2466,7 +2521,7 @@ html.is-home .app{position:relative;display:block;inset:auto;width:auto;height:a
  $('duelDoneBtn').addEventListener('click',()=>{closeDialog('duelResultDialog');});
  $('duelResultDialog').addEventListener('close',()=>{if(arcade.kind==='duel'&&duelState&&!duelRestart)backToStart();});
  $('dailyDialog').addEventListener('close',()=>{if(arcade.kind==='daily')backToStart();});
- setupMobile();showStorage();renderStats();renderPool();backToStart();window.__trainerReady=true;$('bootWarning').hidden=true;
+ setupMobile();showStorage();renderStats();renderPool();backToStart();netRestoreOnBoot();window.__trainerReady=true;$('bootWarning').hidden=true;
 })();
 
 </script>
